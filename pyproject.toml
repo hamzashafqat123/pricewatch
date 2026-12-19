@@ -1,0 +1,26 @@
+[project]
+name = "pricewatch"
+version = "1.0.0"
+description = "Track product prices over time and get alerted when they drop."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Hamza Shafqat" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    # SQLite stores NUMERIC without native Decimal support; values are still returned as Decimal.
+    "ignore:Dialect sqlite\\+aiosqlite does \\*not\\* support Decimal:sqlalchemy.exc.SAWarning",
+    # Third-party deprecation inside starlette's TestClient.
+    "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "SIM"]
+ignore = ["B008"]

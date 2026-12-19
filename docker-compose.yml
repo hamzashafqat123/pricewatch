@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pricewatch
+      POSTGRES_PASSWORD: pricewatch
+      POSTGRES_DB: pricewatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pricewatch -d pricewatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PRICEWATCH_DATABASE_URL: postgresql+asyncpg://pricewatch:pricewatch@db:5432/pricewatch
+      PRICEWATCH_PUBLIC_BASE_URL: http://localhost:8102
+      PRICEWATCH_CHECK_INTERVAL_MINUTES: "15"
+    command: sh -c "python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8102"
+    ports:
+      - "8102:8102"
+
+volumes:
+  pgdata:

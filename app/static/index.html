@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PriceWatch - price tracking demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root { --cream:#f1eee8; --ink:#0b0b0b; --teal:#0e4f4a; --coral:#ff6f5e; --muted:#6b6862; --line:#dcd7cd; --card:#f8f6f2; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--cream); color:var(--ink); font:15px/1.5 "Inter Tight", system-ui, sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:40px 28px 64px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; border-bottom:1px solid var(--ink); padding-bottom:18px; }
+  h1, h2 { font-family:"Instrument Serif", Georgia, serif; font-weight:400; margin:0; }
+  h1 { font-size:54px; line-height:1; letter-spacing:-0.5px; }
+  h1 span { color:var(--teal); font-style:italic; }
+  h2 { font-size:28px; margin-bottom:12px; }
+  .lede { color:var(--muted); max-width:520px; margin:8px 0 0; }
+  header { flex-wrap:wrap; }
+  nav { white-space:nowrap; }
+  .grid > * { min-width:0; }
+  .tablewrap { overflow-x:auto; }
+  nav a { color:var(--ink); margin-left:18px; font-weight:500; text-decoration:none; border-bottom:1px solid var(--ink); }
+  .grid { display:grid; grid-template-columns: 1fr 340px; gap:28px; margin-top:28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:20px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:0 8px 8px; border-bottom:1px solid var(--line); }
+  td { padding:11px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr.row { cursor:pointer; }
+  tr.row:hover td, tr.row.sel td { background:#ece8e0; }
+  .name { font-weight:500; }
+  .src { font-size:12px; color:var(--muted); }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .hit { color:var(--teal); font-weight:600; }
+  .badge { display:inline-block; font-size:11px; padding:2px 7px; border-radius:99px; border:1px solid var(--teal); color:var(--teal); }
+  .badge.err { border-color:var(--coral); color:#b8392b; }
+  button { font:inherit; font-weight:500; background:var(--teal); color:var(--cream); border:0; border-radius:4px; padding:8px 14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--teal); border:1px solid var(--teal); padding:4px 10px; font-size:13px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .chartbox { height:280px; margin-top:8px; }
+  .alerts { list-style:none; margin:0; padding:0; max-height:640px; overflow:auto; }
+  .alerts li { padding:10px 0; border-bottom:1px solid var(--line); }
+  .alerts .kind { font-size:11px; text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  .alerts .kind.price_drop { color:#b8392b; }
+  .alerts .kind.target_reached { color:var(--teal); }
+  .alerts time { float:right; font-size:12px; color:var(--muted); }
+  .alerts p { margin:3px 0 0; font-size:14px; }
+  form { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:4px; background:#fff; }
+  input[name=url] { flex:1; min-width:260px; }
+  input[name=target] { width:110px; }
+  .msg { font-size:13px; color:var(--muted); min-height:20px; margin-top:6px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--coral); margin-right:6px; }
+  footer { margin-top:40px; color:var(--muted); font-size:13px; }
+  @media (max-width: 900px) { .grid { grid-template-columns:1fr; } h1 { font-size:42px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Price<span>Watch</span></h1>
+      <p class="lede">Tracks product prices over time and raises an alert when a price reaches your target or drops sharply. Prices below come from the built-in demo store.</p>
+    </div>
+    <nav><a href="/docs">API docs</a><a href="/demo-store/">Demo store</a></nav>
+  </header>
+
+  <div class="grid">
+    <main>
+      <section class="card">
+        <div class="toolbar">
+          <h2>Watched products</h2>
+          <button id="checkAll">Check all now</button>
+        </div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Product</th><th>Current</th><th>Target</th><th>30 days</th><th></th></tr></thead>
+          <tbody id="products"><tr><td colspan="5">Loading...</td></tr></tbody>
+        </table></div>
+        <div class="msg" id="msg"></div>
+      </section>
+
+      <section class="card" style="margin-top:28px">
+        <h2 id="chartTitle">Price history</h2>
+        <div class="src" id="chartSub"></div>
+        <div class="chartbox"><canvas id="chart"></canvas></div>
+      </section>
+
+      <section class="card" style="margin-top:28px">
+        <h2>Track a product</h2>
+        <div class="src">Any page with schema.org Product JSON-LD or OpenGraph price tags works, if its robots.txt allows it.</div>
+        <form id="addForm">
+          <input name="url" type="url" required placeholder="https://shop.example/products/thing">
+          <input name="target" type="number" step="0.01" min="0.01" required placeholder="Target">
+          <button type="submit">Add</button>
+        </form>
+      </section>
+    </main>
+
+    <aside class="card">
+      <h2><span class="dot"></span>Alerts</h2>
+      <ul class="alerts" id="alerts"><li>Loading...</li></ul>
+    </aside>
+  </div>
+  <footer>PriceWatch demo &middot; FastAPI, SQLAlchemy, httpx &middot; Hamza Shafqat &middot; <a href="https://hamza-shafqat.pages.dev" style="color:inherit">hamza-shafqat.pages.dev</a></footer>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let products = [], selected = null, chart = null;
+const histories = {};
+
+const money = (v, c) => v == null ? "-" : `${Number(v).toFixed(2)} ${c || ""}`;
+const fmtDate = (s) => new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    const p = await r.json().catch(() => ({}));
+    throw new Error(p.detail || p.title || r.statusText);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+function sparkline(points, target) {
+  if (!points || points.length < 2) return "";
+  const w = 120, h = 30, vals = points.map((p) => p.price);
+  const min = Math.min(...vals, target), max = Math.max(...vals, target), span = max - min || 1;
+  const y = (v) => (h - 2 - ((v - min) / span) * (h - 4)).toFixed(1);
+  const d = vals.map((v, i) => `${((i / (vals.length - 1)) * w).toFixed(1)},${y(v)}`).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <line x1="0" x2="${w}" y1="${y(target)}" y2="${y(target)}" stroke="#ff6f5e" stroke-dasharray="3 3" stroke-width="1"/>
+    <polyline points="${d}" fill="none" stroke="#0e4f4a" stroke-width="1.5"/></svg>`;
+}
+
+function renderProducts() {
+  if (!products.length) {
+    $("#products").innerHTML = `<tr><td colspan="5">No products yet. Run <code>python -m app.seed</code> or add one below.</td></tr>`;
+    return;
+  }
+  $("#products").innerHTML = products.map((p) => {
+    const hit = p.current_price != null && p.current_price <= p.target_price;
+    const status = p.last_error ? `<span class="badge err" title="${esc(p.last_error)}">error</span>`
+      : hit ? `<span class="badge">at target</span>` : "";
+    return `<tr class="row ${selected === p.id ? "sel" : ""}" data-id="${p.id}">
+      <td><div class="name">${esc(p.name || p.url)}</div><div class="src">${esc(new URL(p.url).pathname)}</div></td>
+      <td class="num ${hit ? "hit" : ""}">${money(p.current_price, p.currency)}</td>
+      <td class="num">${money(p.target_price, p.currency)}</td>
+      <td>${sparkline(histories[p.id], p.target_price)}</td>
+      <td>${status} <button class="ghost" data-check="${p.id}">Check</button></td></tr>`;
+  }).join("");
+}
+
+function renderChart() {
+  const p = products.find((x) => x.id === selected);
+  if (!p) return;
+  const pts = histories[p.id] || [];
+  $("#chartTitle").textContent = p.name || p.url;
+  $("#chartSub").textContent = `${pts.length} price points · target ${money(p.target_price, p.currency)}`;
+  const data = {
+    labels: pts.map((x) => fmtDate(x.checked_at)),
+    datasets: [
+      { label: "Price", data: pts.map((x) => x.price), borderColor: "#0e4f4a", backgroundColor: "rgba(14,79,74,.08)", fill: true, stepped: true, pointRadius: 0, borderWidth: 2 },
+      { label: "Target", data: pts.map(() => p.target_price), borderColor: "#ff6f5e", borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 },
+    ],
+  };
+  const options = {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: { labels: { font: { family: "Inter Tight" } } } },
+    scales: { x: { ticks: { maxTicksLimit: 8, font: { family: "Inter Tight" } }, grid: { display: false } },
+              y: { ticks: { font: { family: "Inter Tight" } }, grid: { color: "#e4dfd6" } } },
+  };
+  if (chart) { chart.data = data; chart.update(); } else { chart = new Chart($("#chart"), { type: "line", data, options }); }
+}
+
+async function renderAlerts() {
+  const alerts = await api("/api/alerts?limit=40");
+  const names = Object.fromEntries(products.map((p) => [p.id, p.name || p.url]));
+  $("#alerts").innerHTML = alerts.length ? alerts.map((a) => `<li>
+      <span class="kind ${a.kind}">${a.kind.replace("_", " ")}</span><time>${fmtDate(a.created_at)}</time>
+      <p>${esc(a.message)}</p></li>`).join("") : "<li>No alerts yet.</li>";
+}
+
+async function load() {
+  products = await api("/api/products");
+  await Promise.all(products.map(async (p) => { histories[p.id] = (await api(`/api/products/${p.id}/history?days=30`)).points; }));
+  if (!selected && products.length) selected = products[0].id;
+  renderProducts(); renderChart(); await renderAlerts();
+}
+
+$("#products").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-check]");
+  if (btn) {
+    e.stopPropagation(); btn.disabled = true;
+    try {
+      const r = await api(`/api/products/${btn.dataset.check}/check`, { method: "POST" });
+      $("#msg").textContent = r.status === "ok" ? `Checked: ${money(r.price, r.currency)}, ${r.alerts_created} new alert(s).` : `Check ${r.status}: ${r.error}`;
+    } catch (err) { $("#msg").textContent = err.message; }
+    return load();
+  }
+  const row = e.target.closest("tr[data-id]");
+  if (row) { selected = Number(row.dataset.id); renderProducts(); renderChart(); }
+});
+
+$("#checkAll").addEventListener("click", async (e) => {
+  e.target.disabled = true; $("#msg").textContent = "Checking all products (rate-limited per domain)...";
+  try {
+    const r = await api("/api/checks/run", { method: "POST" });
+    $("#msg").textContent = `Checked ${r.checked}: ${r.ok} ok, ${r.blocked} blocked, ${r.failed} failed, ${r.alerts_created} new alert(s).`;
+  } catch (err) { $("#msg").textContent = err.message; }
+  e.target.disabled = false; load();
+});
+
+$("#addForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const p = await api("/api/products", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: f.get("url"), target_price: f.get("target") }) });
+    selected = p.id; e.target.reset();
+    await api(`/api/products/${p.id}/check`, { method: "POST" });
+    $("#msg").textContent = "Product added and checked.";
+  } catch (err) { $("#msg").textContent = err.message; }
+  load();
+});
+
+load().catch((err) => { $("#products").innerHTML = `<tr><td colspan="5">${esc(err.message)}</td></tr>`; });
+</script>
+</body>
+</html>
